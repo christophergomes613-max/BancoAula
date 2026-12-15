@@ -68,11 +68,22 @@ public class BancoService(BancoContext db) : IBancoService
         await db.SaveChangesAsync(); await tx.CommitAsync();
     }
 
-    public Task<List<Transacao>> ExtratoAsync(int contaId, DateTime? inicio, DateTime? fim)
-    {
-        var query = db.Transacoes.AsNoTracking().Where(x => x.ContaId == contaId);
-        if (inicio.HasValue) query = query.Where(x => x.Data >= inicio.Value);
-        if (fim.HasValue) query = query.Where(x => x.Data <= fim.Value);
-        return query.OrderByDescending(x => x.Data).ToListAsync();
-    }
+    public async Task<List<Transacao>> ExtratoAsync(int contaId, DateTime? inicio, DateTime? fim)
+{
+    if (!await db.Contas.AnyAsync(x => x.Id == contaId))
+        throw new RegraNegocioException("Conta não encontrada.");
+
+    if (inicio.HasValue && fim.HasValue && inicio.Value > fim.Value)
+        throw new RegraNegocioException("A data inicial não pode ser posterior à data final.");
+
+    var query = db.Transacoes.AsNoTracking().Where(x => x.ContaId == contaId);
+
+    if (inicio.HasValue)
+        query = query.Where(x => x.Data >= inicio.Value);
+
+    if (fim.HasValue)
+        query = query.Where(x => x.Data <= fim.Value);
+
+    return await query.OrderByDescending(x => x.Data).ToListAsync();
+  }
 }
