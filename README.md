@@ -1,66 +1,89 @@
 # BancoAula API — Sistema de Gestão Bancária
 
-API REST desenvolvida em C# / ASP.NET Core 8, com Entity Framework Core e SQL Server.
+API REST acadêmica desenvolvida em C# com ASP.NET Core 8,
+Entity Framework Core e SQL Server.
 
-## Requisitos
-- .NET 8 SDK
-- Docker e Docker Compose (para executar SQL Server localmente), ou uma instância SQL Server acessível
-- Git
+## Tecnologias
+- C# / .NET 8
+- ASP.NET Core Web API
+- Entity Framework Core
+- SQL Server
+- Swagger / OpenAPI
+- Git e GitHub
 
-## Executar no Steam Deck (SteamOS / Linux)
-Abra o terminal na pasta do projeto:
+## Estrutura
+- Controllers: endpoints HTTP.
+- Services: regras de negócio.
+- Repositories: acesso genérico aos dados.
+- DTOs: objetos de entrada e saída.
+- Models: entidades e enumerações.
+- Data: contexto e mapeamento do banco.
+- Middlewares: tratamento global de erros.
+- Migrations: histórico de alterações do banco.
+- database: script SQL e instruções.
+
+## Executar
+
+É necessário ter .NET 8 e uma instância SQL Server acessível.
+
+Na pasta do projeto:
 
 ```bash
-docker compose up -d
 cd BancoAula.Api
 dotnet restore
-dotnet tool install --global dotnet-ef --version 8.0.11
-dotnet ef migrations add InitialCreate
-dotnet ef database update
-dotnet run
+dotnet build
 ```
 
-Acesse o endereço HTTPS/HTTP informado pelo terminal e acrescente `/swagger`.
+Configure a conexão SQL Server em `appsettings.json` ou pela
+variável de ambiente `ConnectionStrings__BancoAula`.
 
-> Se o Docker não estiver instalado ou habilitado no Steam Deck, configure uma instância SQL Server acessível e ajuste `ConnectionStrings:BancoAula` em `appsettings.json`.
+Para atualizar o banco, com o SQL Server disponível:
 
-## Organização
-- `Controllers`: endpoints HTTP.
-- `Services`: regras de negócio e operações bancárias.
-- `Repositories`: abstração genérica de acesso a dados.
-- `DTOs`: contratos de entrada e saída.
-- `Models`: entidades e enums.
-- `Data`: DbContext e mapeamento EF Core.
-- `Middlewares`: tratamento global de exceções com Problem Details.
-- `database`: instruções para gerar o script SQL pelas migrations.
+```bash
+dotnet ef database update
+```
+
+Para iniciar a API em ambiente de desenvolvimento:
+
+```bash
+ASPNETCORE_ENVIRONMENT=Development dotnet run
+```
+
+Abra `/swagger` no endereço informado pelo terminal.
 
 ## Principais rotas
-| Recurso | Rotas |
+
+| Recurso | Operações |
 |---|---|
-| Agências | `GET/POST/PUT/DELETE /api/agencias` |
-| Clientes | `GET/POST/PUT/DELETE /api/clientes` |
-| Contas | `GET/POST /api/contas`, `POST /api/contas/{id}/encerrar` |
-| Operações | `POST /api/contas/{id}/depositos`, `POST /api/contas/{id}/saques`, `POST /api/contas/transferencias` |
-| Extrato | `GET /api/contas/{id}/extrato?inicio=...&fim=...` |
-| Empréstimos | `POST /api/emprestimos`, `POST /api/emprestimos/parcelas/{id}/pagar`, `POST /api/emprestimos/{id}/quitar` |
-| Cartões | `POST /api/cartoes`, `POST /api/cartoes/{id}/compras`, `GET /api/cartoes/{id}/fatura?mes=12&ano=2026` |
-| Bloqueio | `POST /api/cartoes/{id}/bloquear`, `POST /api/cartoes/{id}/desbloquear` |
+| Agências | GET, POST, PUT e DELETE |
+| Clientes | GET, POST, PUT e DELETE |
+| Contas | Consulta, abertura e encerramento |
+| Operações bancárias | Depósito, saque e transferência |
+| Extrato | Consulta por período |
+| Empréstimos | Solicitação, pagamento de parcelas e quitação |
+| Cartões | Emissão, compra, fatura e bloqueio |
 
-## Regras implementadas no serviço
-- Conta precisa estar ativa para operações financeiras.
-- Saque e transferência validam saldo.
-- Transferência usa transação do banco para manter débito e crédito atômicos.
-- Empréstimo entre R$ 500 e R$ 50.000, de 6 a 48 parcelas, com validação de saldo mínimo de 10% e taxa mensal de 2%.
-- Pagamento de parcelas exige sequência.
-- Cartão exige conta corrente ativa e limite entre R$ 500 e R$ 20.000.
-- API não retorna o número completo do cartão; mantém apenas hash e últimos quatro dígitos.
+## Regras de negócio
 
-## Antes de entregar
-1. Execute os comandos e confirme que a API inicia sem erros.
-2. Gere e confira `database/BancoAula.sql` usando o comando indicado em `database/README.md`.
-3. Teste os endpoints no Swagger.
-4. Faça commits e branches reais no GitHub conforme a rubrica do curso.
-5. Grave o vídeo de apresentação exigido pelo curso.
+- Contas precisam estar ativas para operações financeiras.
+- Saques e transferências verificam saldo.
+- Transferências utilizam transação do banco.
+- Empréstimos possuem limites de valor e quantidade de parcelas.
+- Pagamento de parcelas respeita a sequência.
+- Cartões exigem conta corrente ativa.
+- O número completo do cartão não é retornado pela API.
+- Exceções são tratadas por middleware com Problem Details.
 
-## Observações técnicas
-Este é um projeto acadêmico inicial. Antes de uso real, seriam necessários testes automatizados, autenticação/autorização, idempotência, controles contra concorrência e revisão de segurança. O número do cartão é gerado e armazenado como hash; por segurança, a API não o exibe novamente.
+## Banco de dados
+
+A migration inicial foi criada em `BancoAula.Api/Migrations`.
+O script SQL está em `database/BancoAula.sql`.
+
+A aplicação do script e os testes de integração dependem de
+uma instância SQL Server disponível.
+
+## Observação
+
+Projeto acadêmico. Não deve ser utilizado em produção sem
+autenticação, autorização, testes automatizados e auditoria
+de segurança.
