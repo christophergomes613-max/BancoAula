@@ -52,21 +52,59 @@ public class BancoService(BancoContext db) : IBancoService
     }
 
     public async Task TransferirAsync(TransferenciaRequest r)
+{
+    ValidarValor(r.Valor);
+
+    if (r.ContaOrigemId == r.ContaDestinoId)
+        throw new RegraNegocioException("As contas devem ser diferentes.");
+
+    await using var tx = await db.Database.BeginTransactionAsync();
+
+    try
     {
-        ValidarValor(r.Valor);
-        if (r.ContaOrigemId == r.ContaDestinoId) throw new RegraNegocioException("As contas devem ser diferentes.");
-        await using var tx = await db.Database.BeginTransactionAsync();
         var origem = await db.Contas.SingleOrDefaultAsync(x => x.Id == r.ContaOrigemId);
         var destino = await db.Contas.SingleOrDefaultAsync(x => x.Id == r.ContaDestinoId);
-        if (origem is null || destino is null) throw new RegraNegocioException("Conta de origem ou destino não encontrada.");
-        if (origem.Status != StatusConta.Ativa || destino.Status != StatusConta.Ativa) throw new RegraNegocioException("As duas contas precisam estar ativas.");
-        if (origem.Saldo < r.Valor) throw new RegraNegocioException("Saldo insuficiente.");
-        origem.Saldo -= r.Valor; destino.Saldo += r.Valor;
+
+        if (origem is null || destino is null)
+            throw new RegraNegocioException("Conta de origem ou destino não encontrada.");
+
+        if (origem.Status != StatusConta.Ativa || destino.Status != StatusConta.Ativa)
+            throw new RegraNegocioException("As duas contas precisam estar ativas.");
+
+        if (origem.Saldo < r.Valor)
+            throw new RegraNegocioException("Saldo insuficiente.");
+
+        origem.Saldo -= r.Valor;
+        destino.Saldo += r.Valor;
+
         db.Transacoes.AddRange(
-            new Transacao { ContaId = origem.Id, ContaDestinoId = destino.Id, Tipo = TipoTransacao.TransferenciaEnviada, Valor = r.Valor, Descricao = $"Transferência para conta {destino.Numero}" },
-            new Transacao { ContaId = destino.Id, ContaDestinoId = origem.Id, Tipo = TipoTransacao.TransferenciaRecebida, Valor = r.Valor, Descricao = $"Transferência da conta {origem.Numero}" });
-        await db.SaveChangesAsync(); await tx.CommitAsync();
+            new Transacao
+            {
+                ContaId = origem.Id,
+                ContaDestinoId = destino.Id,
+                Tipo = TipoTransacao.TransferenciaEnviada,
+                Valor = r.Valor,
+                Descricao = $"Transferência para conta {destino.Numero}"
+            },
+            new Transacao
+            {
+                ContaId = destino.Id,
+                ContaDestinoId = origem.Id,
+                Tipo = TipoTransacao.TransferenciaRecebida,
+                Valor = r.Valor,
+                Descricao = $"Transferência da conta {origem.Numero}"
+            });
+
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
     }
+    catch
+    {
+        await tx.RollbackAsync();
+        throw;
+    }
+}
+    
 
     public async Task<List<Transacao>> ExtratoAsync(int contaId, DateTime? inicio, DateTime? fim)
 {
